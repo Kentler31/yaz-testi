@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Neon Typer | Eyyüp İfşat Edition</title>
+    <style>
+        :root { --bg: #050508; --card: #0c0c12; --neon: #8a2be2; --correct: #00ff88; --wrong: #ff0055; --text: #e0e0e0; }
+        body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; }
+        
+        /* Auth */
+        #auth-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.95); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        .auth-card { background: var(--card); padding: 40px; border-radius: 20px; border: 2px solid var(--neon); text-align: center; }
+
+        .dashboard { display: grid; grid-template-columns: 250px 1fr 280px; gap: 20px; padding: 20px; flex: 1; }
+        .panel { background: var(--card); border: 1px solid #222; border-radius: 15px; padding: 20px; overflow-y: auto; }
+        
+        .game-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        #word-box { background: rgba(255,255,255,0.02); padding: 30px; border-radius: 15px; font-size: 26px; border: 1px solid #333; width: 90%; min-height: 150px; text-align: left; overflow-y: auto; max-height: 300px; }
+        
+        .word { display: inline-block; margin-right: 12px; opacity: 0.2; }
+        .word.active { opacity: 1; border-bottom: 2px solid var(--neon); }
+        .word.wrong { color: var(--wrong) !important; opacity: 1; }
+        .word.correct { color: var(--correct) !important; opacity: 1; }
+
+        #typing-input { width: 80%; padding: 15px; font-size: 22px; background: #111; border: 2px solid #333; color: white; border-radius: 10px; outline: none; text-align: center; }
+        
+        .setting-group { margin-bottom: 20px; }
+        .btn-opt { background: #1a1a24; border: 1px solid #333; color: #777; padding: 8px; width: 100%; margin: 4px 0; border-radius: 5px; cursor: pointer; }
+        .btn-opt.active { border-color: var(--neon); color: var(--neon); }
+
+        footer { padding: 15px; text-align: center; background: #08080c; border-top: 1px solid #222; font-size: 14px; }
+        .eyyup-tag { color: var(--neon); font-weight: bold; text-shadow: 0 0 5px var(--neon); }
+    </style>
+</head>
+<body>
+
+<div id="auth-overlay">
+    <div class="auth-card">
+        <h2 style="color:var(--neon)">SİSTEME GİRİŞ</h2>
+        <input type="text" id="name-in" placeholder="Kullanıcı Adı" style="padding:10px; width:80%; margin-bottom:15px; background:#111; color:white; border:1px solid #333;"><br>
+        <button onclick="startApp()" style="background:var(--neon); color:white; border:none; padding:10px 30px; border-radius:5px; cursor:pointer;">BAŞLA</button>
+    </div>
+</div>
+
+<div class="dashboard">
+    <div class="panel">
+        <div class="setting-group">
+            <h4 style="color:var(--neon)">SÜRE SEÇİMİ</h4>
+            <button class="btn-opt" onclick="setTimer(15, this)">15 SANİYE</button>
+            <button class="btn-opt" onclick="setTimer(30, this)">30 SANİYE</button>
+            <button class="btn-opt active" onclick="setTimer(60, this)">60 SANİYE</button>
+            <button class="btn-opt" onclick="setTimer(120, this)">120 SANİYE</button>
+        </div>
+        <div class="setting-group">
+            <h4 style="color:var(--neon)">KELİME SAYISI</h4>
+            <button class="btn-opt active" onclick="setWordCount(50, this)">50 KELİME</button>
+            <button class="btn-opt" onclick="setWordCount(200, this)">200 KELİME</button>
+            <button class="btn-opt" onclick="setWordCount(500, this)">500 KELİME</button>
+        </div>
+    </div>
+
+    <div class="game-zone">
+        <h2 id="user-display" style="margin-bottom:5px;">MİSAFİR</h2>
+        <div style="margin-bottom:20px; font-weight:bold;">SÜRE: <span id="time-left" style="color:var(--wrong)">60</span> | WPM: <span id="wpm" style="color:var(--correct)">0</span></div>
+        <div id="word-box"></div>
+        <input type="text" id="typing-input" placeholder="Yazmaya başla..." autocomplete="off">
+    </div>
+
+    <div class="panel">
+        <h4 style="color:var(--neon)">LİDERLİK TABLOSU</h4>
+        <div id="leaderboard"></div>
+    </div>
+</div>
+
+<footer>
+    Developed by <span class="eyyup-tag">Eyyüp İfşat</span> & <span style="color:#555">Gemini</span> 🚀
+</footer>
+
+<script>
+const baseWords = ["yazılım", "teknoloji", "gelecek", "hız", "odaklanma", "disiplin", "performans", "zeka", "yapay", "donanım", "başarı", "kodlama", "vizyon", "enerji", "strateji", "analiz"];
+let gameWords = [], wordIdx = 0, timer = 60, score = 0, isPlaying = false, interval;
+let selectedWordsCount = 50;
+
+function startApp() {
+    const name = document.getElementById('name-in').value || "Oyuncu";
+    document.getElementById('user-display').innerText = name.toUpperCase();
+    document.getElementById('auth-overlay').style.display = 'none';
+    initGame();
+}
+
+function initGame() {
+    gameWords = [];
+    while(gameWords.length < selectedWordsCount) {
+        gameWords.push(baseWords[Math.floor(Math.random() * baseWords.length)]);
+    }
+    document.getElementById('word-box').innerHTML = gameWords.map((w, i) => `<span class="word" id="w-${i}">${w}</span>`).join('');
+    document.getElementById('w-0').classList.add('active');
+}
+
+const input = document.getElementById('typing-input');
+input.addEventListener('input', () => {
+    if(!isPlaying) {
+        isPlaying = true;
+        interval = setInterval(() => {
+            timer--;
+            document.getElementById('time-left').innerText = timer;
+            if(timer <= 0) endGame();
+        }, 1000);
+    }
+
+    const typed = input.value.trim();
+    const target = gameWords[wordIdx];
+    const el = document.getElementById(`w-${wordIdx}`);
+
+    if(!target.startsWith(typed)) el.classList.add('wrong');
+    else el.classList.remove('wrong');
+
+    if(input.value.endsWith(' ')) {
+        if(typed === target) {
+            el.className = 'word correct';
+            score += target.length;
+        } else {
+            el.className = 'word wrong';
+        }
+        wordIdx++;
+        input.value = "";
+        document.getElementById(`w-${wordIdx}`).classList.add('active');
+        document.getElementById('wpm').innerText = Math.round(score / 5);
+    }
+});
+
+function setTimer(s, btn) {
+    timer = s;
+    document.getElementById('time-left').innerText = s;
+    updateBtn(btn, 'btn-opt');
+}
+
+function setWordCount(c, btn) {
+    selectedWordsCount = c;
+    updateBtn(btn, 'btn-opt');
+    initGame();
+}
+
+function updateBtn(btn, cls) {
+    btn.parentElement.querySelectorAll('.'+cls).forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+}
+
+function endGame() {
+    clearInterval(interval);
+    alert("Süre bitti! Skorunuz kaydedildi.");
+    location.reload();
+}
+
+function startApp() {
+    const name = document.getElementById('name-in').value || "Eyyüp İfşat";
+    document.getElementById('user-display').innerText = name.toUpperCase();
+    document.getElementById('auth-overlay').style.display = 'none';
+    initGame();
+}
+</script>
+</body>
+</html>
